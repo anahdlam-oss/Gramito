@@ -624,6 +624,12 @@ function BeanLogo({ size = 28 }) {
   );
 }
 
+// Fecha local de hoy en formato AAAA-MM-DD (lo que usa el selector de fecha)
+function localISODate(d) {
+  const x = d || new Date();
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
 function sentence(str) {
   return (str === str.toUpperCase() && str.length > 3) ? str.charAt(0) + str.slice(1).toLowerCase() : str;
 }
@@ -724,6 +730,7 @@ function Gramito() {
   const [cupWaterG, setCupWaterG]     = useState("250");
   const [cupScore, setCupScore]       = useState(7);
   const [cupComments, setCupComments] = useState("");
+  const [cupDate, setCupDate] = useState(localISODate());
   const [cupCapturing, setCupCapturing] = useState(false);
   const [cupDone, setCupDone] = useState(false);
   const cupRef = useRef(null);
@@ -1106,7 +1113,7 @@ function Gramito() {
     if (cupDone && (isCup || !cbDone)) {
       const c = parseFloat(cupCoffeeG), w = parseFloat(cupWaterG);
       return [
-        ...dt(now),
+        [K("Fecha","Date"), cupDate || dateISO(now)],
         [K("Metodo","Method"), cupMethod],
         [K("Cafe","Coffee"), cupCoffee],
         [K("Variedad","Variety"), cupVariety],
@@ -1159,7 +1166,7 @@ function Gramito() {
     running, elapsed, started, isDone, runPhases, totalElapsed, phaseTimestamps,
     customBrewer, customWaterG, customMode, customPhaseDrafts, selectedTemplate,
     calcRatio, calcCoffee, calcWater,
-    cupCoffee, cupVariety, cupProcess, cupMethod, cupGrind, cupCoffeeG, cupWaterG, cupScore, cupComments, cupDone,
+    cupCoffee, cupVariety, cupProcess, cupMethod, cupGrind, cupCoffeeG, cupWaterG, cupScore, cupComments, cupDate, cupDone,
     cbCoffeeG, cbRatio, cbCoffeeName, cbGrind, cbAdditions, cbStart, cbEnd, cbDone,
     mkName, mkGrind, mkCoffeeG, mkWaterML, mkStarted, mkDone, mkElapsed, mkFinishedAt, mkStart: mkStartRef.current,
   };
@@ -1232,6 +1239,7 @@ function Gramito() {
           setCupWaterG(d.cupWaterG ?? "250");
           setCupScore(d.cupScore ?? 7);
           setCupComments(d.cupComments || "");
+          setCupDate(d.cupDate || localISODate());
           setCupDone(!!d.cupDone);
 
           setCbCoffeeG(d.cbCoffeeG ?? 30);
@@ -1498,6 +1506,7 @@ function Gramito() {
     setCupScore(7);
     setCupComments("");
     setCupDone(false);
+    setCupDate(localISODate());
     setScreen("cupping");
   }
 
@@ -2360,7 +2369,8 @@ function Gramito() {
   }
 
   if (screen === "cupping") {
-    const cupDateStr = new Date().toLocaleDateString(lang === "es" ? "es-CO" : "en-US", {day:"2-digit",month:"long",year:"numeric"});
+    const cupDateObj = cupDate ? new Date(cupDate + "T12:00:00") : new Date();
+    const cupDateStr = cupDateObj.toLocaleDateString(lang === "es" ? "es-CO" : "en-US", {day:"2-digit",month:"long",year:"numeric"});
 
     return (
       <div style={s.page}>
@@ -2373,6 +2383,10 @@ function Gramito() {
 
           {!cupDone && (
             <div style={s.setup}>
+              <div style={{marginBottom:10}}>
+                <div style={s.smallLabel}>{t("Fecha de la cata","Tasting date")}</div>
+                <input type="date" value={cupDate} max={localISODate()} onChange={e=>setCupDate(e.target.value || localISODate())} style={{...s.input, fontSize:14}} />
+              </div>
               <input type="text" placeholder={t("Café","Coffee")} value={cupCoffee} onChange={e=>setCupCoffee(e.target.value)} style={{...s.input, fontSize:14}} />
               <input type="text" placeholder={t("Variedad","Variety")} value={cupVariety} onChange={e=>setCupVariety(e.target.value)} style={{...s.input, fontSize:14, marginTop:8}} />
               <input type="text" placeholder={t("Proceso","Process")} value={cupProcess} onChange={e=>setCupProcess(e.target.value)} style={{...s.input, fontSize:14, marginTop:8}} />
