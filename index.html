@@ -755,14 +755,16 @@ function Gramito() {
   const [mkElapsed, setMkElapsed]     = useState(0);
   const [mkCapturing, setMkCapturing] = useState(false);
   const [mkFinishedAt, setMkFinishedAt] = useState(null);
+  const [mkAsking, setMkAsking] = useState(false);
+  const [mkYield, setMkYield] = useState("");
   const mkStartRef = useRef(0);
   const mkRef = useRef(null);
 
   useEffect(() => {
-    if (!mkStarted || mkDone) return;
+    if (!mkStarted || mkDone || mkAsking) return;
     const id = setInterval(() => setMkElapsed((Date.now() - mkStartRef.current) / 1000), 250);
     return () => clearInterval(id);
-  }, [mkStarted, mkDone]);
+  }, [mkStarted, mkDone, mkAsking]);
 
   // ---- Biblioteca: recetas guardadas y diario ----
   const LIB_KEY = "pourlab-library-v1";
@@ -1064,6 +1066,7 @@ function Gramito() {
         [K("Gramos_cafe","Coffee_g"), c > 0 ? String(mkCoffeeG) : ""],
         ["Ratio", ratioOf(c, w)],
         [K("Tiempo_total","Total_time"), fmtTime(mkElapsed)],
+        [K("Cafe_extraido_g","Coffee_extracted_g"), parseFloat(mkYield) > 0 ? String(mkYield) : ""],
       ];
     }
 
@@ -1168,7 +1171,7 @@ function Gramito() {
     calcRatio, calcCoffee, calcWater,
     cupCoffee, cupVariety, cupProcess, cupMethod, cupGrind, cupCoffeeG, cupWaterG, cupScore, cupComments, cupDate, cupDone,
     cbCoffeeG, cbRatio, cbCoffeeName, cbGrind, cbAdditions, cbStart, cbEnd, cbDone,
-    mkName, mkGrind, mkCoffeeG, mkWaterML, mkStarted, mkDone, mkElapsed, mkFinishedAt, mkStart: mkStartRef.current,
+    mkName, mkGrind, mkCoffeeG, mkWaterML, mkStarted, mkDone, mkElapsed, mkFinishedAt, mkAsking, mkYield, mkStart: mkStartRef.current,
   };
 
   function persistNow() {
@@ -1255,11 +1258,13 @@ function Gramito() {
           setMkGrind(d.mkGrind || "");
           setMkCoffeeG(d.mkCoffeeG || "");
           setMkWaterML(d.mkWaterML || "");
-          const mkActive = !!d.mkStarted && !d.mkDone && d.mkStart;
+          const mkActive = !!d.mkStarted && !d.mkDone && !d.mkAsking && d.mkStart;
           mkStartRef.current = d.mkStart || 0;
           setMkStarted(!!d.mkStarted);
           setMkDone(!!d.mkDone);
           setMkFinishedAt(d.mkFinishedAt || null);
+          setMkAsking(!!d.mkAsking);
+          setMkYield(d.mkYield || "");
           setMkElapsed(mkActive ? (Date.now() - d.mkStart) / 1000 : (d.mkElapsed || 0));
 
           setScreen(scr);
@@ -1457,7 +1462,7 @@ function Gramito() {
 
   function openMoka() {
     setMkName(""); setMkGrind(""); setMkCoffeeG(""); setMkWaterML("");
-    setMkStarted(false); setMkDone(false); setMkElapsed(0);
+    setMkStarted(false); setMkDone(false); setMkElapsed(0); setMkAsking(false); setMkYield("");
     setScreen("moka");
   }
 
@@ -1470,11 +1475,16 @@ function Gramito() {
   function finishMoka() {
     setMkElapsed((Date.now() - mkStartRef.current) / 1000);
     setMkFinishedAt(Date.now());
+    setMkAsking(true);
+  }
+
+  function confirmMokaYield() {
+    setMkAsking(false);
     setMkDone(true);
   }
 
   function resetMoka() {
-    setMkStarted(false); setMkDone(false); setMkElapsed(0); setMkFinishedAt(null);
+    setMkStarted(false); setMkDone(false); setMkElapsed(0); setMkFinishedAt(null); setMkAsking(false); setMkYield("");
   }
 
   function handleDownloadMoka() {
@@ -2679,6 +2689,7 @@ function Gramito() {
       ...(mkW > 0 ? [{ label:t("Agua","Water"), value:`${mkWaterML} ml` }] : []),
       ...(mkRatio ? [{ label:"Ratio", value:mkRatio }] : []),
       { label:t("Tiempo","Time"), value:fmtTime(mkElapsed) },
+      ...(parseFloat(mkYield) > 0 ? [{ label:t("Extraído","Extracted"), value:`${mkYield} g` }] : []),
     ];
     const mkDate = new Date(mkFinishedAt || Date.now());
     const mkDateStr = mkDate.toLocaleDateString(lang === "es" ? "es-CO" : "en-US", {day:"2-digit",month:"long",year:"numeric"});
@@ -2694,8 +2705,8 @@ function Gramito() {
           </div>
         )}
         <div style={s.metricsGrid}>
-          {mkMetrics.map(m => (
-            <div key={m.label} style={s.metricBox}>
+          {mkMetrics.map((m, mi) => (
+            <div key={m.label} style={{...s.metricBox, ...((mkMetrics.length % 2 === 1 && mi === mkMetrics.length - 1) ? { gridColumn:"1 / -1" } : {})}}>
               <div style={{...s.metricValue, color:MOKA_COLOR}}>{m.value}</div>
               <div style={s.metricLabel}>{m.label}</div>
             </div>
@@ -2754,7 +2765,7 @@ function Gramito() {
             </div>
           )}
 
-          {mkStarted && !mkDone && (
+          {mkStarted && !mkDone && !mkAsking && (
             <div style={s.setup}>
               {(mkName || mkGrind) && (
                 <div style={s.subEyebrow}>{[mkName, mkGrind].filter(Boolean).join(" · ")}</div>
@@ -2772,6 +2783,25 @@ function Gramito() {
                 <button style={s.resetBtn} onClick={resetMoka}>{t("Reiniciar","Reset")}</button>
                 <button style={{...s.startBtn, background:MOKA_COLOR, boxShadow:`0 8px 20px ${hexToRgba(MOKA_COLOR,0.35)}`}} onClick={finishMoka}>{t("Finalizar","Finish")}</button>
               </div>
+            </div>
+          )}
+
+          {mkAsking && !mkDone && (
+            <div style={s.setup}>
+              {(mkName || mkGrind) && (
+                <div style={s.subEyebrow}>{[mkName, mkGrind].filter(Boolean).join(" · ")}</div>
+              )}
+              <div style={{textAlign:"center", padding:"14px 0 4px"}}>
+                <div style={s.timerCaption}>{t("tiempo de extracción","brew time")}</div>
+                <div style={{fontSize:52, fontWeight:700, color:MOKA_COLOR, lineHeight:1.1, marginTop:6, fontVariantNumeric:"tabular-nums"}}>{fmtTime(mkElapsed)}</div>
+              </div>
+              <div style={{marginTop:20}}>
+                <div style={s.smallLabel}>{t("Café extraído (g) · opcional","Coffee extracted (g) · optional")}</div>
+                <input type="number" inputMode="decimal" value={mkYield} onChange={e=>setMkYield(e.target.value)} placeholder="g" style={s.inputSmall} min="0" />
+              </div>
+              <button style={{...s.startBtn, width:"100%", marginTop:18, background:MOKA_COLOR, boxShadow:`0 8px 20px ${hexToRgba(MOKA_COLOR,0.35)}`}} onClick={confirmMokaYield}>
+                {parseFloat(mkYield) > 0 ? t("Ver resumen","View summary") : t("Omitir y ver resumen","Skip and view summary")}
+              </button>
             </div>
           )}
 
