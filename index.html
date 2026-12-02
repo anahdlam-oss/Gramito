@@ -252,6 +252,66 @@ const RECIPES = {
   },
 };
 
+// ---- Dwell (Verve): dripper de silicón sin base ----
+RECIPES.dwell3x3 = {
+  id: "dwell3x3",
+  name: { es:"Verve · Dwell 3×3", en:"Verve · Dwell 3×3" },
+  shortName: { es:"Dwell 3×3", en:"Dwell 3×3" },
+  color: "#3F1C0C",
+  ratioGPerL: 1000 / 15,
+  defaultCoffee: 20,
+  prep: {
+    es: [
+      "Coloca el filtro en el Dwell y enjuágalo",
+      "Agrega 3 cucharadas rasas de café de molienda media (con la cucharita que trae el Dwell)",
+      "Pon el Dwell sobre tu taza",
+    ],
+    en: [
+      "Place the filter in the Dwell and rinse it",
+      "Add 3 level scoops of medium ground coffee (with the scoop that comes with the Dwell)",
+      "Set the Dwell on your cup",
+    ],
+  },
+  phases: (coffeeG, ratioGPerL, lang) => {
+    const total = Math.round(coffeeG * (1000 / ratioGPerL));
+    const t1 = Math.round(total / 3);
+    const t2 = Math.round((2 * total) / 3);
+    return lang === "en" ? [
+      { id:"pour1",    start:0,    end:2000, manual:true, label:"1st fill", targetWater:t1, note:"Slowly fill to the line and let it drain completely. Then tap Next" },
+      { id:"pour2",    start:2000, end:4000, manual:true, label:"2nd fill", targetWater:t2, note:"Slowly fill to the line again and let it drain completely. Then tap Next" },
+      { id:"drawdown", start:4000, end:9999, label:"3rd fill and drain", targetWater:total, note:"Fill to the line a third time, let it drain completely and press Finish" },
+    ] : [
+      { id:"pour1",    start:0,    end:2000, manual:true, label:"1er llenado", targetWater:t1, note:"Llena despacio hasta la línea y deja que drene por completo. Luego pulsa Siguiente" },
+      { id:"pour2",    start:2000, end:4000, manual:true, label:"2do llenado", targetWater:t2, note:"Llena despacio hasta la línea otra vez y deja que drene por completo. Luego pulsa Siguiente" },
+      { id:"drawdown", start:4000, end:9999, label:"3er llenado y drenado", targetWater:total, note:"Llena hasta la línea por tercera vez, deja que drene por completo y pulsa Finalizar" },
+    ];
+  },
+};
+
+// Receta de Hoffmann de 1 taza (15 g), adaptada al Dwell: mismos vertidos, nombrados para el Dwell
+RECIPES.dwellhoffmann = {
+  id: "dwellhoffmann",
+  name: { es:"Hoffmann · 1 taza adaptada al Dwell", en:"Hoffmann · 1 cup adapted for the Dwell" },
+  shortName: { es:"Hoffmann 15 g", en:"Hoffmann 15 g" },
+  color: "#3F1C0C",
+  ratioGPerL: 1000 / 15,
+  defaultCoffee: 15,
+  phases: (coffeeG, ratioGPerL, lang) => {
+    const baseRatio = RECIPES.onecup.ratioGPerL;
+    const baseTotal = coffeeG * (1000 / baseRatio);
+    const newTotal = coffeeG * (1000 / ratioGPerL);
+    const k = baseTotal > 0 ? newTotal / baseTotal : 1;
+    return RECIPES.onecup.phases(coffeeG, baseRatio, lang).map(p => ({
+      ...p,
+      label: String(p.label).replace(/V60/g, "Dwell"),
+      targetWater: Math.round(p.targetWater * k),
+      note: String(p.note || "")
+        .replace(/V60/g, "Dwell")
+        .replace(/(\d+(?:[.,]\d+)?)\s*g\b/g, (m, n) => `${Math.round(parseFloat(String(n).replace(",", ".")) * k)} g`),
+    }));
+  },
+};
+
 // Paleta repartida: cada método con su propio color
 RECIPES.ultimate.color = "#5E2F1F";
 RECIPES.onecup.color = "#5E2F1F";
@@ -268,8 +328,10 @@ const CATEGORIES = [
   { id:"cloth",     label:"FILTRO DE TELA",  en:"CLOTH FILTER",     recipes:["clothfilter"] },
   { id:"melitta",   label:"MELITTA",         en:"MELITTA",          recipes:["melitta"] },
   { id:"chemex",    label:"CHEMEX",          en:"CHEMEX",           recipes:["chemex"] },
+  { id:"dwell", label:"Dwell", en:"Dwell", recipes:["dwell3x3","dwellhoffmann"] },
   { id:"coldbrew",  label:"Cold Brew", color:"#C68B4E",       en:"Cold Brew",        recipes:["coldbrew"] },
   { id:"moka", label:"Cafetera italiana", en:"Moka Pot", color:"#7A3E22", recipes:["moka"] },
+  { id:"espresso", label:"Máquina de espresso", en:"Espresso machine", recipes:[] },
 ];
 
 const CUSTOM_COLOR = "#8B5A35";
@@ -277,6 +339,7 @@ const TOOL_COLOR = "#623520";
 const CUPPING_COLOR = "#7B4A2D";
 const COLDBREW_COLOR = "#A36A3D";
 const MOKA_COLOR = "#4A2315";
+const ESPRESSO_COLOR = "#7B4A2D";
 
 const MOKA_GUIDE = {
   es: [
@@ -383,6 +446,24 @@ function BrewerIcon({ id, color, size = 64, px }) {
     <path d="M32 39v4" {...p}/>
     <path d="M16 44h32v6a10 10 0 0 1 -10 10h-12a10 10 0 0 1 -10 -10z" {...p}/>
     <path d="M48 47h2.5a4.5 4.5 0 0 1 0 9h-3" {...p}/>
+  </>);
+  else if (id === "dwell") body = (<>
+    <path d="M15 10h34l-8 27h-18z" {...p}/>
+    <circle cx="54.5" cy="14.5" r="5" {...p}/>
+    <ellipse cx="32" cy="40" rx="22" ry="3" {...p}/>
+    <path d="M16 44h32v6a10 10 0 0 1 -10 10h-12a10 10 0 0 1 -10 -10z" {...p}/>
+    <path d="M48 47h2.5a4.5 4.5 0 0 1 0 9h-3" {...p}/>
+  </>);
+  else if (id === "espresso") body = (<>
+    <path d="M10 8h44a3 3 0 0 1 3 3v39H7V11a3 3 0 0 1 3 -3z" {...p}/>
+    <path d="M5 50h54v6H5z" {...p}/>
+    <circle cx="17" cy="19" r="3.6" {...p}/>
+    <circle cx="47" cy="19" r="3.6" {...p}/>
+    <path d="M25 24h14v5H25z" {...p}/>
+    <path d="M24 29h16l-2 3H26z" {...p}/>
+    <path d="M40 31h10" {...p}/>
+    <path d="M30 33v3M34 33v3" {...p}/>
+    <path d="M26 38h12v8a4 4 0 0 1 -4 4h-4a4 4 0 0 1 -4 -4z" {...p}/>
   </>);
   else if (id === "moka") body = (<>
     <path d="M16 56L21 36h22l5 20z" {...p}/>
@@ -586,6 +667,8 @@ const META_RECIPE_NAMES = {
   clothfilter:     ["Filtro de tela Hoffmann", "Cloth filter Hoffmann"],
   melitta:         ["Melitta Hoffmann", "Melitta Hoffmann"],
   chemex:          ["Chemex Hoffmann", "Chemex Hoffmann"],
+  dwell3x3:        ["Dwell 3x3 Verve", "Dwell 3x3 Verve"],
+  dwellhoffmann:   ["Dwell Hoffmann 15 g", "Dwell Hoffmann 15 g"],
 };
 
 const RECIPE_VIDEOS = {
@@ -602,7 +685,7 @@ const RECIPE_VIDEOS = {
 const METHOD_ICON = {
   ultimate: "v60", onecup: "v60", frenchpress4min: "prensa",
   aeropress: "aeropress", aeropresssoup: "aeropress",
-  clothfilter: "cloth", melitta: "melitta", chemex: "chemex",
+  clothfilter: "cloth", melitta: "melitta", chemex: "chemex", dwell3x3: "dwell", dwellhoffmann: "dwell",
 };
 
 function PlayIcon({ color, size = 16 }) {
@@ -940,7 +1023,7 @@ function Gramito() {
   }
 
   function canPrepare(rid) {
-    return ["moka","coldbrew","v60","prensa","aeropress","cloth","melitta","chemex"].includes(rid) || !!RECIPES[rid];
+    return ["moka","coldbrew","v60","prensa","aeropress","cloth","melitta","chemex","dwell"].includes(rid) || !!RECIPES[rid];
   }
 
   function newOrder() {
@@ -995,7 +1078,7 @@ function Gramito() {
   function prepareItem(it) {
     if (it.rid === "moka") { openMoka(); return; }
     if (it.rid === "coldbrew") { openColdBrew(); setCbCoffeeG(30 * it.cups); return; }
-    const recipeKey = { v60:"ultimate", prensa:"frenchpress4min", cloth:"clothfilter" }[it.rid] || it.rid;
+    const recipeKey = { v60:"ultimate", prensa:"frenchpress4min", cloth:"clothfilter", dwell:"dwell3x3" }[it.rid] || it.rid;
     const r = RECIPES[recipeKey];
     if (!r) return;
     openRecipe(recipeKey);
@@ -1024,7 +1107,7 @@ function Gramito() {
 
   function orderIcon(rid, size) {
     const key = METHOD_ICON[rid] || rid;
-    if (["v60","prensa","aeropress","cloth","melitta","chemex","moka","coldbrew"].includes(key)) {
+    if (["v60","prensa","aeropress","cloth","melitta","chemex","dwell","moka","coldbrew"].includes(key)) {
       return <BrewerIcon id={key} color="#fffdfa" size={size} px={1.6} />;
     }
     return <TabIcon id="recipes" color="#fffdfa" size={size} />;
@@ -1768,12 +1851,12 @@ function Gramito() {
 
   if (screen === "menu") {
     const loc = lang === "es" ? "es-CO" : "en-US";
-    const catColor = c => c.id === "coldbrew" ? COLDBREW_COLOR : c.id === "moka" ? MOKA_COLOR : RECIPES[c.recipes[0]].color;
+    const catColor = c => c.id === "coldbrew" ? COLDBREW_COLOR : c.id === "moka" ? MOKA_COLOR : c.id === "espresso" ? ESPRESSO_COLOR : RECIPES[c.recipes[0]].color;
     const brewerCat = menuBrewer ? CATEGORIES.find(c => c.id === menuBrewer) : null;
     const curEntry = diaryOpenId ? library.diary.find(e => e.id === diaryOpenId) : null;
     const curOrder = ordOpenId ? orders.find(o => o.id === ordOpenId) : null;
     const ordDrinkOpts = ["americano","espresso","cappuccino","coldbrew"].map(id => ({ id, label: ordOptionLabel(id) }));
-    const ordMethodOpts = ["v60","prensa","aeropress","cloth","melitta","chemex","moka"].map(id => ({ id, label: ordOptionLabel(id) }));
+    const ordMethodOpts = ["v60","prensa","aeropress","cloth","melitta","chemex","dwell","moka"].map(id => ({ id, label: ordOptionLabel(id) }));
     const ordCount = rid => ordRows.filter(r => r.rid === rid).reduce((a, r) => a + r.cups, 0);
     const entryDateShort = ts => {
       const d = new Date(ts);
@@ -1850,10 +1933,10 @@ function Gramito() {
 
           {menuTab === "recipes" && !brewerCat && (
             <div style={s.brewGrid}>
-              {CATEGORIES.map(cat => {
+              {CATEGORIES.map((cat, ci) => {
                 const col = catColor(cat);
                 return (
-                  <button key={cat.id} style={{...s.brewTile, background:col, border:"none"}} onClick={()=>onTile(cat)}>
+                  <button key={cat.id} style={{...s.brewTile, background:col, border:"none", ...((CATEGORIES.length % 2 === 1 && ci === CATEGORIES.length - 1) ? { gridColumn:"1 / -1" } : {})}} onClick={()=>onTile(cat)}>
                     <div style={{width:"clamp(40px,8.5vh,64px)", height:"clamp(40px,8.5vh,64px)"}}><BrewerIcon id={cat.id} color="#fffdfa" size="100%" /></div>
                     <div style={{...s.brewTileName, color:"#fffdfa"}}>{sentence(t(cat.label, cat.en))}</div>
                   </button>
@@ -1867,6 +1950,7 @@ function Gramito() {
               <button style={{...s.backBtn, color:catColor(brewerCat)}} onClick={()=>setMenuBrewer(null)}>{t("‹ Métodos","‹ Brewers")}</button>
               <div style={{display:"flex", justifyContent:"center", margin:"6px 0 4px"}}><BrewerIcon id={brewerCat.id} color={catColor(brewerCat)} size={56} /></div>
               <div style={{...s.eyebrow, color:catColor(brewerCat), margin:"0 0 14px", letterSpacing:"0.04em"}}>{sentence(t(brewerCat.label, brewerCat.en))}</div>
+              {brewerCat.recipes.length === 0 && <div style={s.comingSoon}>{t("Próximamente","Coming soon")}</div>}
               {brewerCat.recipes.map(rid => (
                 <button key={rid} style={{...s.recipeItemBtn, background:RECIPES[rid].color}} onClick={()=>openRecipe(rid)}>
                   <span>{t(RECIPES[rid].name.es, RECIPES[rid].name.en)}</span>
