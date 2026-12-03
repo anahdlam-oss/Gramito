@@ -840,6 +840,45 @@ function Gramito() {
   const [mkFinishedAt, setMkFinishedAt] = useState(null);
   const [mkAsking, setMkAsking] = useState(false);
   const [mkYield, setMkYield] = useState("");
+
+  // ---- Máquina de espresso ----
+  const MX_KEY = "gramito-espresso-v1";
+  const [mxMachine, setMxMachine] = useState("bambino");
+  const [mxMachineOther, setMxMachineOther] = useState("");
+  const [mxName, setMxName] = useState("");
+  const [mxGrind, setMxGrind] = useState("");
+  const [mxDose, setMxDose] = useState("");
+  const [mxStarted, setMxStarted] = useState(false);
+  const [mxAsking, setMxAsking] = useState(false);
+  const [mxDone, setMxDone] = useState(false);
+  const [mxElapsed, setMxElapsed] = useState(0);
+  const [mxFinishedAt, setMxFinishedAt] = useState(null);
+  const [mxYield, setMxYield] = useState("");
+  const [mxCapturing, setMxCapturing] = useState(false);
+  const mxStartRef = useRef(0);
+  const mxRef = useRef(null);
+
+  // Recuerda la última máquina que usaste
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(MX_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.machine) setMxMachine(d.machine);
+        if (d.other) setMxMachineOther(d.other);
+      }
+    } catch (e) {}
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem(MX_KEY, JSON.stringify({ machine: mxMachine, other: mxMachineOther })); } catch (e) {}
+  }, [mxMachine, mxMachineOther]);
+
+  useEffect(() => {
+    if (!mxStarted || mxDone || mxAsking) return;
+    const id = setInterval(() => setMxElapsed((Date.now() - mxStartRef.current) / 1000), 250);
+    return () => clearInterval(id);
+  }, [mxStarted, mxDone, mxAsking]);
   const mkStartRef = useRef(0);
   const mkRef = useRef(null);
 
@@ -1136,6 +1175,22 @@ function Gramito() {
       ];
     }
 
+    // Máquina de espresso
+    if (screen === "espresso" && mxDone && mxFinishedAt) {
+      const d0 = parseFloat(mxDose), y0 = parseFloat(mxYield);
+      return [
+        ...dt(new Date(mxFinishedAt)),
+        [K("Metodo","Method"), K("Máquina de espresso","Espresso machine")],
+        [K("Maquina","Machine"), mxMachineName()],
+        [K("Cafe","Coffee"), mxName],
+        ...grindMeta(K, mxGrind),
+        [K("Ml_agua","Water_ml"), y0 > 0 ? String(mxYield) : ""],
+        [K("Gramos_cafe","Coffee_g"), d0 > 0 ? String(mxDose) : ""],
+        ["Ratio", ratioOf(d0, y0)],
+        [K("Tiempo_total","Total_time"), fmtTime(mxElapsed)],
+      ];
+    }
+
     // Cafetera italiana
     if (screen === "moka" && mkDone && mkFinishedAt) {
       const c = parseFloat(mkCoffeeG), w = parseFloat(mkWaterML);
@@ -1255,6 +1310,7 @@ function Gramito() {
     cupCoffee, cupVariety, cupProcess, cupMethod, cupGrind, cupCoffeeG, cupWaterG, cupScore, cupComments, cupDate, cupDone,
     cbCoffeeG, cbRatio, cbCoffeeName, cbGrind, cbAdditions, cbStart, cbEnd, cbDone,
     mkName, mkGrind, mkCoffeeG, mkWaterML, mkStarted, mkDone, mkElapsed, mkFinishedAt, mkAsking, mkYield, mkStart: mkStartRef.current,
+    mxName, mxGrind, mxDose, mxStarted, mxAsking, mxDone, mxElapsed, mxFinishedAt, mxYield, mxStart: mxStartRef.current,
   };
 
   function persistNow() {
@@ -1348,6 +1404,18 @@ function Gramito() {
           setMkFinishedAt(d.mkFinishedAt || null);
           setMkAsking(!!d.mkAsking);
           setMkYield(d.mkYield || "");
+
+          setMxName(d.mxName || "");
+          setMxGrind(d.mxGrind || "");
+          setMxDose(d.mxDose || "");
+          const mxActive = !!d.mxStarted && !d.mxDone && !d.mxAsking && d.mxStart;
+          mxStartRef.current = d.mxStart || 0;
+          setMxStarted(!!d.mxStarted);
+          setMxAsking(!!d.mxAsking);
+          setMxDone(!!d.mxDone);
+          setMxFinishedAt(d.mxFinishedAt || null);
+          setMxYield(d.mxYield || "");
+          setMxElapsed(mxActive ? (Date.now() - d.mxStart) / 1000 : (d.mxElapsed || 0));
           setMkElapsed(mkActive ? (Date.now() - d.mkStart) / 1000 : (d.mkElapsed || 0));
 
           setScreen(scr);
@@ -1541,6 +1609,55 @@ function Gramito() {
         }, "image/png");
       })
       .catch(() => setCbCapturing(false));
+  }
+
+  function mxMachineName() {
+    return mxMachine === "bambino" ? "Breville Bambino" : (mxMachineOther.trim() || t("Otra máquina","Other machine"));
+  }
+
+  function openEspresso() {
+    setMxName(""); setMxGrind(""); setMxDose(""); setMxYield("");
+    setMxStarted(false); setMxAsking(false); setMxDone(false); setMxElapsed(0); setMxFinishedAt(null);
+    setScreen("espresso");
+  }
+
+  function startEspresso() {
+    mxStartRef.current = Date.now();
+    setMxElapsed(0);
+    setMxStarted(true);
+  }
+
+  function finishEspresso() {
+    setMxElapsed((Date.now() - mxStartRef.current) / 1000);
+    setMxFinishedAt(Date.now());
+    setMxAsking(true);
+  }
+
+  function confirmEspressoYield() {
+    setMxAsking(false);
+    setMxDone(true);
+  }
+
+  function resetEspresso() {
+    setMxStarted(false); setMxAsking(false); setMxDone(false); setMxElapsed(0); setMxFinishedAt(null); setMxYield("");
+  }
+
+  function handleDownloadEspresso() {
+    if (!mxRef.current || !window.html2canvas) return;
+    setMxCapturing(true);
+    window.html2canvas(mxRef.current.parentElement, { scale:2, backgroundColor:null, useCORS:true })
+      .then(canvas => {
+        setMxCapturing(false);
+        canvas.toBlob(blob => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${(mxName || "espresso").replace(/[^\w\-]+/g, "_")}_${new Date().toISOString().slice(0,10)}.png`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }, "image/png");
+      })
+      .catch(() => setMxCapturing(false));
   }
 
   function openMoka() {
@@ -1912,6 +2029,7 @@ function Gramito() {
     ];
     const goTab = id => { if (id === "create") { openCustomSetup(); return; } setMenuTab(id); setMenuBrewer(null); setDiaryOpenId(null); setDiaryEdit(false); setDiaryConfirm(false); };
     const onTile = cat => {
+      if (cat.id === "espresso") { openEspresso(); return; }
       if (cat.recipes.length === 1) {
         const rid = cat.recipes[0];
         if (rid === "moka") openMoka();
@@ -2757,6 +2875,134 @@ function Gramito() {
 
               <div style={s.cupFieldRow}><span style={s.cupFieldLabel}>{t("Inicio","Start")}</span><span style={s.cupFieldValue}>{formatDatetimeDisplay(cbStart, lang)}</span></div>
               <div style={s.cupFieldRow}><span style={s.cupFieldLabel}>{t("Fin","End")}</span><span style={s.cupFieldValue}>{formatDatetimeDisplay(cbEnd, lang)}</span></div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (screen === "espresso") {
+    const mxD = parseFloat(mxDose);
+    const mxY = parseFloat(mxYield);
+    const mxRatio = (mxD > 0 && mxY > 0) ? `1:${Math.floor((mxY / mxD) * 10 + 1e-9) / 10}` : null;
+    const mxDt = new Date(mxFinishedAt || Date.now());
+    const mxLoc = lang === "es" ? "es-CO" : "en-US";
+    const mxDateStr = mxDt.toLocaleDateString(mxLoc, { day:"2-digit", month:"long", year:"numeric" });
+    const mxTimeStr = mxDt.toLocaleTimeString(mxLoc, { hour:"2-digit", minute:"2-digit", hour12:false });
+    const mxMetrics = [
+      ...(mxD > 0 ? [{ label:t("Café","Coffee"), value:`${mxDose} g` }] : []),
+      ...(mxY > 0 ? [{ label:t("Extraído","Extracted"), value:`${mxYield} ml` }] : []),
+      ...(mxRatio ? [{ label:"Ratio", value:mxRatio }] : []),
+      { label:t("Tiempo","Time"), value:fmtTime(mxElapsed) },
+    ];
+    const mxTitle = `${t("Máquina de espresso","Espresso machine")} · ${mxMachineName()}`;
+    const mxSummaryBody = (
+      <>
+        <div style={{...s.summaryTitle, display:"flex", alignItems:"center", justifyContent:"center", flexWrap:"wrap", gap:4}}><BrewerIcon id="espresso" color="#3d2b1f" size={28} px={1.7} /><TabIcon id="recipes" color="#3d2b1f" size={34} px={1.7} /><span style={{flexBasis:"100%", textAlign:"center", marginTop:2}}>{t("Extracción completada","Extraction complete")}</span></div>
+        <div style={s.summaryDate}>{mxDateStr} · {mxTimeStr}</div>
+        {(mxName || mxGrind) && (
+          <div style={s.summaryHero}>
+            {mxName && <div style={s.summaryName}>{mxName}</div>}
+            {mxGrind && <div style={s.summaryGrind}>{mxGrind}</div>}
+          </div>
+        )}
+        <div style={s.metricsGrid}>
+          {mxMetrics.map((m, mi) => (
+            <div key={m.label} style={{...s.metricBox, ...((mxMetrics.length % 2 === 1 && mi === mxMetrics.length - 1) ? { gridColumn:"1 / -1" } : {})}}>
+              <div style={{...s.metricValue, color:ESPRESSO_COLOR}}>{m.value}</div>
+              <div style={s.metricLabel}>{m.label}</div>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+
+    return (
+      <div style={s.page}>
+        <div style={s.card}>
+          <div style={s.topBar}>
+            <button style={{...s.backBtn, color:ESPRESSO_COLOR}} onClick={()=>{ resetEspresso(); setScreen("menu"); }}>{t("‹ Recetas","‹ Recipes")}</button>
+            <LangToggle />
+          </div>
+          <div style={{...s.eyebrow, color:ESPRESSO_COLOR}}>{mxTitle}</div>
+
+          {!mxStarted && !mxAsking && !mxDone && (
+            <div style={s.setup}>
+              <div style={s.smallLabel}>{t("Máquina","Machine")}</div>
+              <div style={s.chipGrid}>
+                {[{ id:"bambino", label:"Breville Bambino" }, { id:"other", label:t("Otra","Other") }].map(o => (
+                  <button key={o.id} style={{...s.chip, justifyContent:"center", background: mxMachine === o.id ? ESPRESSO_COLOR : "#fffdfa", color: mxMachine === o.id ? "#fffdfa" : ESPRESSO_COLOR, border:`1.5px solid ${ESPRESSO_COLOR}`}} onClick={()=>setMxMachine(o.id)}>{o.label}</button>
+                ))}
+              </div>
+              {mxMachine === "other" && (
+                <input type="text" placeholder={t("¿Cuál máquina? (ej. Gaggia Classic)","Which machine? (e.g. Gaggia Classic)")} value={mxMachineOther} onChange={e=>setMxMachineOther(e.target.value)} style={{...s.input, fontSize:14, marginTop:8}} />
+              )}
+              <input type="text" placeholder={t("Nombre del café (ej. Huila Natural)","Coffee name (e.g. Huila Natural)")} value={mxName} onChange={e=>setMxName(e.target.value)} style={{...s.input, fontSize:14, marginTop:14}} />
+              <input type="text" placeholder={t("Molienda (ej. K6 · click 40)","Grind (e.g. K6 · click 40)")} value={mxGrind} onChange={e=>setMxGrind(e.target.value)} style={{...s.input, fontSize:14, marginTop:8}} />
+              <div style={{marginTop:12}}>
+                <div style={s.smallLabel}>{t("Café (g)","Coffee (g)")}</div>
+                <input type="number" inputMode="decimal" value={mxDose} onChange={e=>setMxDose(e.target.value)} placeholder="g" style={s.inputSmall} min="0" />
+              </div>
+              <button style={{...s.startBtn, width:"100%", marginTop:18, background:ESPRESSO_COLOR, boxShadow:`0 8px 20px ${hexToRgba(ESPRESSO_COLOR,0.35)}`}} onClick={startEspresso}>
+                {t("Iniciar extracción","Start extraction")}
+              </button>
+              <div style={{...s.inputHint, marginTop:10}}>{t("Pulsa Iniciar cuando arranque la extracción","Tap Start when the extraction begins")}</div>
+            </div>
+          )}
+
+          {mxStarted && !mxAsking && !mxDone && (
+            <div style={s.setup}>
+              {(mxName || mxGrind) && (
+                <div style={s.subEyebrow}>{[mxName, mxGrind].filter(Boolean).join(" · ")}</div>
+              )}
+              <div style={{textAlign:"center", padding:"20px 0 6px"}}>
+                <div style={{fontSize:76, fontWeight:700, color:ESPRESSO_COLOR, lineHeight:1, fontVariantNumeric:"tabular-nums"}}>{fmtTime(mxElapsed)}</div>
+                <div style={s.timerCaption}>{t("tiempo de extracción","extraction time")}</div>
+              </div>
+              <div style={{...s.inputHint, marginTop:14}}>{t("Pulsa Finalizar cuando pares la extracción","Tap Finish when you stop the extraction")}</div>
+              <div style={s.controls}>
+                <button style={s.resetBtn} onClick={resetEspresso}>{t("Reiniciar","Reset")}</button>
+                <button style={{...s.startBtn, background:ESPRESSO_COLOR, boxShadow:`0 8px 20px ${hexToRgba(ESPRESSO_COLOR,0.35)}`}} onClick={finishEspresso}>{t("Finalizar","Finish")}</button>
+              </div>
+            </div>
+          )}
+
+          {mxAsking && !mxDone && (
+            <div style={s.setup}>
+              {(mxName || mxGrind) && (
+                <div style={s.subEyebrow}>{[mxName, mxGrind].filter(Boolean).join(" · ")}</div>
+              )}
+              <div style={{textAlign:"center", padding:"14px 0 4px"}}>
+                <div style={s.timerCaption}>{t("tiempo de extracción","extraction time")}</div>
+                <div style={{fontSize:52, fontWeight:700, color:ESPRESSO_COLOR, lineHeight:1.1, marginTop:6, fontVariantNumeric:"tabular-nums"}}>{fmtTime(mxElapsed)}</div>
+              </div>
+              <div style={{marginTop:20}}>
+                <div style={s.smallLabel}>{t("Café extraído (ml)","Coffee extracted (ml)")}</div>
+                <input type="number" inputMode="decimal" value={mxYield} onChange={e=>setMxYield(e.target.value)} placeholder="ml" style={s.inputSmall} min="0" />
+                {mxRatio && <div style={{...s.inputHint, marginTop:8}}>ratio {mxRatio}</div>}
+              </div>
+              <button style={{...s.startBtn, width:"100%", marginTop:18, background:ESPRESSO_COLOR, boxShadow:`0 8px 20px ${hexToRgba(ESPRESSO_COLOR,0.35)}`}} onClick={confirmEspressoYield}>
+                {parseFloat(mxYield) > 0 ? t("Ver resumen","View summary") : t("Omitir y ver resumen","Skip and view summary")}
+              </button>
+            </div>
+          )}
+
+          {mxDone && (
+            <div style={s.summary}>
+              {mxSummaryBody}
+              <button style={{...s.startBtn, width:"100%", marginTop:14, background:ESPRESSO_COLOR, boxShadow:`0 8px 20px ${hexToRgba(ESPRESSO_COLOR,0.35)}`, opacity:mxCapturing?0.6:1}} onClick={handleDownloadEspresso}>
+                {mxCapturing ? t("Generando imagen…","Generating image…") : t("Descargar resumen","Download summary")}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {mxDone && (
+          <div style={s.hiddenCapture}>
+            <div ref={mxRef} style={s.captureCard}>
+              <div style={{...s.eyebrow, color:ESPRESSO_COLOR, marginBottom:12}}>{mxTitle}</div>
+              {mxSummaryBody}
             </div>
           </div>
         )}
